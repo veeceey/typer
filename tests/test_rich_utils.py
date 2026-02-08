@@ -99,3 +99,32 @@ def test_rich_markup_import_regression():
     result = runner.invoke(app, ["--help"])
     assert "Usage" in result.stdout
     assert "BAR" in result.stdout
+
+
+def test_rich_help_with_ansi_style_in_option_help():
+    """Test that typer.style() ANSI codes in help text are rendered correctly.
+
+    Regression test for https://github.com/fastapi/typer/issues/1159
+    When using typer.style() in option help text, the ANSI escape sequences
+    should be properly handled instead of being treated as visible characters,
+    which would cause the help panel border to be misaligned.
+    """
+    app = typer.Typer()
+
+    @app.command()
+    def example(
+        a: str = typer.Option(help="This is A"),
+        b: str = typer.Option(
+            help=f"This is {typer.style('B', underline=True)}"
+        ),
+    ):
+        pass
+
+    result = runner.invoke(app, ["--help"])
+    assert result.exit_code == 0
+    # The raw ANSI escape codes should NOT appear in the output
+    assert "\x1b[" not in result.stdout
+    assert "\x1b[4m" not in result.stdout
+    # The actual text should be present (without ANSI wrapper)
+    assert "This is A" in result.stdout
+    assert "This is B" in result.stdout

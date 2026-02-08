@@ -2,6 +2,7 @@
 
 import inspect
 import io
+import re
 from collections import defaultdict
 from collections.abc import Iterable
 from gettext import gettext as _
@@ -97,6 +98,7 @@ RICH_HELP = _("Try [blue]'{command_path} {help_option}'[/] for help.")
 MARKUP_MODE_MARKDOWN = "markdown"
 MARKUP_MODE_RICH = "rich"
 _RICH_HELP_PANEL_NAME = "rich_help_panel"
+_ANSI_SEQUENCE_RE = re.compile(r"\x1b\[[\d;]*m")
 
 MarkupModeStrict = Literal["markdown", "rich"]
 
@@ -160,6 +162,8 @@ def _make_rich_text(
         return Markdown(text, style=style)
     else:
         assert markup_mode == MARKUP_MODE_RICH
+        if _ANSI_SEQUENCE_RE.search(text):
+            return highlighter(Text.from_ansi(text, style=style))
         return highlighter(Text.from_markup(text, style=style))
 
 
