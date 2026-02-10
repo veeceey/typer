@@ -289,3 +289,49 @@ def test_markup_mode_default():
     # We're assuming the test suite is run with rich installed
     app = typer.Typer()
     assert app.rich_markup_mode == "rich"
+
+
+@pytest.mark.parametrize(
+    "mode,expected_description",
+    [
+        pytest.param(
+            "markdown",
+            # In markdown mode, single newlines are significant and should be preserved
+            "Line 1",
+        ),
+        pytest.param(
+            "rich",
+            # In rich mode, single newlines are collapsed into spaces
+            "Line 1 continues here",
+        ),
+    ],
+)
+def test_markup_mode_subcommand_help_single_newline(
+    mode: str, expected_description: str
+):
+    """Test that single newlines in subcommand help text are handled correctly.
+
+    In rich markup mode, single newlines should be collapsed to spaces.
+    In markdown mode, single newlines should be preserved.
+    This tests _make_command_help() in rich_utils.py.
+    """
+    app = typer.Typer(rich_markup_mode=mode)
+
+    @app.command()
+    def sub1():
+        """Line 1
+        continues here"""
+        pass
+
+    @app.command()
+    def sub2():
+        """Another command"""
+        pass
+
+    result = runner.invoke(app, ["--help"])
+    result_lines = [line.strip() for line in result.stdout.split("\n")]
+    # Find the line that contains 'sub1' in the commands panel
+    sub1_lines = [line for line in result_lines if "sub1" in line]
+    assert sub1_lines, "sub1 command should appear in help output"
+    sub1_line = sub1_lines[0]
+    assert expected_description in sub1_line
